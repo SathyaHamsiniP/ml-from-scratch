@@ -146,4 +146,19 @@ plt.plot([0, 5], [0, 5], 'r--')
 plt.title('My NE: Actual vs Predicted')
 save_and_clear('actual_vs_predicted')
 
-print("\n--- All plots saved to 'plots/' directory ---")
+# 7. Largest Learning Rate vs Faster Learning
+print("\n--- Running Speed vs Rate Experiment ---")
+# Optimal LR: Fast and smooth
+_, _, loss_optimal = fit(0, 0.5, 100, X_train_scaled, y_train)
+# Larger stable LR: Faster per step but oscillates, actually taking longer to settle
+_, _, loss_large_stable = fit(0, 0.97, 100, X_train_scaled, y_train)
+
+plt.figure(figsize=(10, 5))
+plt.plot(loss_optimal, label='Optimal LR (0.5)', color='blue')
+plt.plot(loss_large_stable, label='Large but Oscillating LR (0.97)', color='orange')
+plt.title('Largest LR vs Fastest Learning')
+plt.xlabel('Iterations')
+plt.ylabel('MSE')
+plt.legend()
+save_and_clear('speed_vs_rate')
+

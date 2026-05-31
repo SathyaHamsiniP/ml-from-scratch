@@ -24,13 +24,16 @@ Using the gradients:
 
 It involves moving to the global minimum by updating the weights and bias in the direction of the negative gradient.
 
-$$w := w - \alpha \nabla J(w)$$
-$$b := b - \alpha \nabla J(b)$$
+- $$w := w - \alpha \nabla J(w)$$
+- $$b := b - \alpha \nabla J(b)$$
+
 where $\alpha$ is the learning rate and $\nabla J(w)$ and $\nabla J(b)$ are the gradients of the loss function with respect to the weights and bias, respectively.
 
 ### 2. Analytical: Normal Equation
 The global minimum is found directly using the closed-form solution:
-$$ w = (X^T X)^{-1} X^T y $$
+
+- $$w = (X^T X)^{-1} X^T y$$
+
 *Note: Our implementation uses the Moore-Penrose pseudo-inverse for numerical stability.*
 
 ## Implementation
@@ -66,13 +69,13 @@ Learning rate controls the magnitude of parameter updates. A very small learning
 
 The experiments revealed three distinct behaviors:
 
-**Stable Convergence**
+**Stable Convergence: **
 Loss decreases smoothly and consistently.
 
-**Oscillation**
+**Oscillation: **
 Loss repeatedly increases and decreases because updates overshoot the minimum. This could happen if the learning rate is close to the threshold.
 
-**Divergence**
+**Divergence: **
 Loss increases indefinitely because updates overshoot the minimum. This could happen if the learning rate is much higher than the threshold.
 
 These observations demonstrate that successful optimization requires balancing speed and stability.
@@ -94,7 +97,7 @@ The most effective learning rate is therefore the largest learning rate that rem
 
 This principle extends beyond Linear Regression and appears throughout machine learning optimization.
 
-![Speed vs Stability](plots/stability_comparison.png)
+![Speed vs Rate](plots/speed_vs_rate.png)
 
 4. **Essence of Feature Scaling**
 
@@ -140,6 +143,7 @@ Gradient Descent
    - Requires learning rate selection
    - Requires convergence monitoring
    - Approximates the optimum over time
+
 Normal Equation
    - Analytical closed-form solution
    - No learning rate required
