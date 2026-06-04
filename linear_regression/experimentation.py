@@ -99,14 +99,14 @@ save_and_clear('diminishing_returns')
 
 # 5. GD vs NE Benchmark
 print("\n--- Running GD vs NE Benchmark ---")
-start_ne = time.time()
+start_ne = time.perf_counter()
 z_ne = normal_equation(X_train_scaled, y_train)
-time_ne = time.time() - start_ne
+time_ne = time.perf_counter() - start_ne
 mse_ne = mean_squared_error(y_test, normal_equation_predict(X_test_scaled, z_ne))
 
-start_gd = time.time()
+start_gd = time.perf_counter()
 w_gd, b_gd, _ = fit(1e-7, 0.01, 50, X_train_scaled, y_train)
-time_gd = time.time() - start_gd
+time_gd = time.perf_counter() - start_gd
 mse_gd = mean_squared_error(y_test, predict(X_test_scaled, w_gd, b_gd))
 
 plt.figure(figsize=(12, 5))

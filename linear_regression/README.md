@@ -1,208 +1,140 @@
-# ML From Scratch: Linear Regression
+# Linear Regression: Optimization Behavior from First Principles
 
-A clean, modular implementation of Linear Regression using both iterative (Gradient Descent) and analytical (Normal Equation) approaches, benchmarked against the California Housing dataset and Scikit-Learn.
+I wanted to understand what gradient descent is actually doing — not just call `sklearn.fit()` and move on. So I built linear regression from scratch using only NumPy, ran a set of structured experiments on real data, and wrote down what I found — including the parts that surprised me.
 
-## Overview
-This attempt explores the foundations of Linear Regression. I implemented the algorithm using two distinct methods and evaluated their performance on physical data. The project depicts a variety of experiments to understand the behavior of linear regression.
+The dataset is California Housing (20,640 samples, 8 features). The goal was never to beat sklearn. It was to break things intentionally and understand why.
 
-## Motivation
-The goal of this "from scratch" project is to:
-- Deeply understand the optimization engine behind linear models.
-- Visualize the impact of feature scaling on gradient convergence.
-- Compare the computational trade-offs between analytical solutions and iterative optimization.
-- Validate custom implementations against industry-standard libraries (Sklearn).
+---
 
-## Mathematical Background
-We implement Linear Regression using two primary frameworks:
+## What I Found
 
-### 1. Iterative: Gradient Descent
-We minimize the Mean Squared Error (MSE) loss function:
-$$ J(w, b) = \frac{1}{m} \sum_{i=1}^{m} (\hat{y}^{(i)} - y^{(i)})^2 $$
-Using the gradients:
-- $\frac{\partial J}{\partial w} = \frac{1}{m} X^T (\hat{y} - y)$
-- $\frac{\partial J}{\partial b} = \frac{1}{m} \sum (\hat{y} - y)$
+These are the central results. Implementation details follow.
 
-It involves moving to the global minimum by updating the weights and bias in the direction of the negative gradient.
+**Scaling your data can shift the stable learning rate by ~1000x.**
+On raw California Housing data, learning rates above ~1e-9 cause divergence. After Z-score standardization, rates up to ~1e-2 remain stable. The model being learned is identical — only the optimization landscape changes. This was the clearest demonstration I found of why scaling matters: it's not about the model, it's about making gradient steps geometrically reasonable.
 
-- $$w := w - \alpha \nabla J(w)$$
-- $$b := b - \alpha \nabla J(b)$$
+**Iteration count means almost nothing without the learning rate context.**
+100 iterations at lr=0.1 outperformed 1000 iterations at lr=0.0001 on the same task. The iteration counter alone tells you very little about actual training progress.
 
-where $\alpha$ is the learning rate and $\nabla J(w)$ and $\nabla J(b)$ are the gradients of the loss function with respect to the weights and bias, respectively.
+**There's a threshold learning rate — and the best one sits just below it.**
+Three distinct regimes showed up: smooth convergence, oscillation near the boundary, and divergence above it. The oscillating case is easy to misread as slow convergence when it's actually a sign to reduce the rate, not add more iterations.
 
-### 2. Analytical: Normal Equation
-The global minimum is found directly using the closed-form solution:
+**Most of the learning happens in the first 20% of iterations.**
+The loss curve flattens early and stays flat. Running 500 iterations confirmed this — meaningful improvement essentially stops around iteration 100 for this dataset.
 
-- $$w = (X^T X)^{-1} X^T y$$
+**Normal Equation matched sklearn exactly. Gradient Descent at 50 iterations didn't — and that's expected.**
+Both implementations are correct. The gap (MSE 0.556 vs 2.43) just reflects that 50 iterations of gradient descent isn't enough to reach the analytical minimum. Which raised a question I haven't answered yet: *how many iterations would it actually take to close that gap, and how does that scale with feature count?*
 
-*Note: Our implementation uses the Moore-Penrose pseudo-inverse for numerical stability.*
-
-## Implementation
-The repository is split into modular components:
-- **`gradient_descent_optimization.py`**: Contains the iterative solver, cost function, and gradient calculations.
-- **`normal_equation.py`**: Implements the direct matrix inversion method with bias augmentation.
-- **`experimentation.py`**: The driver script for data loading, scaling, training, and visualization.
+---
 
 ## Experiments
-I conducted three primary experiments using the California Housing dataset ($20,640$ samples):
-1. **Feature Scaling Study**: Comparison of training behavior on raw data vs. Z-score standardized data.
-2. **Learning Rate Sensitivity**: Analyzing convergence paths for $LR \in \{0.1, 0.01, 0.001\}$.
-3. **Algorithm Benchmarking**: Comparing training time and final MSE across Custom GD, Custom Normal Equation, and Sklearn.
 
-## Insights
-1. **Learning Rate and Iteration Count are Interdependent**
+### 1. Feature Scaling and the Optimization Landscape
 
-Gradient Descent progresses by repeatedly updating model parameters. The overall optimization depends on both:
-      - The size of the steps taken (Learning Rate)
-      - The number of steps taken (Iteration Count)
+**Question:** Does the numerical scale of features meaningfully affect how gradient descent behaves, beyond just requiring a smaller learning rate?
 
-A model trained for 100 iterations with a learning rate of 0.1 may make significantly more progress than a model trained for 1000 iterations with a learning rate of 0.0001.
+**Setup:** Trained on raw vs. Z-score standardized data, sweeping learning rates across several orders of magnitude.
 
-This demonstrates that iteration count alone is not a meaningful measure of training progress unless the learning rate is also considered.
+**Finding:** Confirmed, and the effect is larger than expected. Features with mismatched scales create an elongated loss surface — some directions are very steep, others nearly flat. No single learning rate handles both well. Standardization makes the landscape more uniform, which is why a much larger learning rate suddenly becomes safe.
 
-![Learning Rate and Iteration Interdependence](plots/interdependence.png)
-
-2. **Optimization requires both Speed and Stability**
-
-Training speed is not the only consideration when selecting a learning rate.
-
-Learning rate controls the magnitude of parameter updates. A very small learning rate leads to slow, but steady convergence, while an excessively large learning rate can destabilize training.
-
-The experiments revealed three distinct behaviors:
-
-**Stable Convergence: **
-Loss decreases smoothly and consistently.
-
-**Oscillation: **
-Loss repeatedly increases and decreases because updates overshoot the minimum. This could happen if the learning rate is close to the threshold.
-
-**Divergence: **
-Loss increases indefinitely because updates overshoot the minimum. This could happen if the learning rate is much higher than the threshold.
-
-These observations demonstrate that successful optimization requires balancing speed and stability.
-
-![Stability Comparison](plots/stability_comparison.png)
-
-3. **Largest Learning Rate Does Not Always Mean Fastest Learning**
-
-A natural assumption is that larger learning rates always produce faster learning.
-
-The experiments showed that this is not necessarily true.
-
-A learning rate that is too large may:
-   - Oscillate around the optimum
-   - Diverge completely
-   - Fail to converge
-
-The most effective learning rate is therefore the largest learning rate that remains stable.
-
-This principle extends beyond Linear Regression and appears throughout machine learning optimization.
-
-![Speed vs Rate](plots/speed_vs_rate.png)
-
-4. **Essence of Feature Scaling**
-
-Feature scaling changes the optimization landscape from elongated to more circular, allowing gradient descent to converge much faster.
-
-The California Housing dataset contains features with very different numerical ranges. For example:
-- Median Income has relatively small values.
-- Population can reach tens of thousands.
-
-Without scaling, the optimization landscape becomes highly stretched. In this situation:
-- Some directions are extremely steep.
-- Other directions are relatively flat.
-
-Gradient Descent struggles because a learning rate that is safe in steep directions becomes inefficient in flat directions.
-
-After applying StandardScaler:
-- Feature magnitudes become comparable.
-- The optimization landscape becomes more balanced.
-- Larger learning rates become stable.
-Thus, model remains the same, but the optimization process becomes more efficient after scaling the data.
+The model doesn't change. The optimization problem does.
 
 ![Scaling Effect](plots/scaling_effect.png)
 
-5. **More Iterations Do Not Always Improve Results**
+**Why this happens (Trench vs. Bowl):**
+When features have vastly different ranges, the loss contours are stretched into narrow "trenches." Gradient descent is therefore forced to take tiny steps to remain stable in steep directions, making progress in flatter directions extremely slow. Scaling transforms the landscape into a balanced "bowl," allowing a direct path to the minimum.
 
-Increasing iteration count does not guarantee meaningful performance gains.
+![Loss Landscape](plots/loss_landscape.png)
 
-In many cases:
+---
 
-- Early iterations produce large improvements.
-- Later iterations produce only marginal gains.
+### 2. Learning Rate Sensitivity
 
-Beyond a certain point, additional iterations increase computational cost while providing little benefit.
+**Question:** Are the three behavioral regimes (stable, oscillating, diverging) actually visible empirically, or is this mostly theoretical?
+
+**Setup:** Trained on standardized data at lr ∈ {0.1, 0.01, 0.001}, tracking loss at each iteration.
+
+**Finding:** All three regimes showed up clearly. The oscillating behavior at lr=0.1 was the most instructive — the loss alternately increases and decreases, which looks like noise but is actually the gradient overshooting the minimum on every step. The practical implication: oscillation is a diagnostic signal, not just bad luck.
+
+![Stability Comparison](plots/stability_comparison.png)
+
+---
+
+### 3. Diminishing Returns on Iteration Count
+
+**Question:** At what point do additional iterations stop contributing meaningfully?
+
+**Finding:** Early. On this dataset, the loss curve essentially flattens after the first ~20% of iterations. This has a practical implication beyond just efficiency — early stopping often costs almost nothing in final performance, which reframes it less as a regularization trick and more as a basic observation about how optimization curves behave.
 
 ![Diminishing Returns](plots/diminishing_returns.png)
 
-6. **Gradient Descent vs The Normal Equation**
+---
 
-Two fundamentally different optimization approaches were evaluated.
+### 4. Gradient Descent vs. Normal Equation
 
-Gradient Descent
-   - Iterative optimization process
-   - Requires learning rate selection
-   - Requires convergence monitoring
-   - Approximates the optimum over time
+**Question:** Given enough iterations, do both methods converge to the same answer?
 
-Normal Equation
-   - Analytical closed-form solution
-   - No learning rate required
-   - No iterative training process
-   - Computes the optimum directly
+**Finding:** The Normal Equation gets there immediately. Gradient Descent at 50 iterations doesn't — but this reflects the iteration budget, not a flaw in either approach. Both are correct; they're just solving the problem differently.
 
-Normal Equation reached the optimal least-squares solution immediately and matched sklearn's implementation. However, for datasets with a very large number of features, the Normal Equation becomes computationally expensive due to matrix inversion.
+| Method | MSE | Training Time |
+|:---|:---|:---|
+| Normal Equation | 0.5559 | 0.040s |
+| Scikit-Learn | 0.5559 | 0.005s |
+| Gradient Descent (50 iter) | 2.430 | 0.048s |
 
-Gradient Descent takes more time to converge but remains important because many modern machine learning models do not possess closed-form solutions. It is also more scalable for large datasets.
+sklearn's speed advantage comes from optimized C/Cython SVD backends — not a fundamentally different algorithm. The Normal Equation and sklearn agree exactly, which validates the implementation.
+
+The open question: at what feature dimensionality does the Normal Equation's O(n³) matrix inversion become slower than gradient descent in wall-clock time? My guess is somewhere around 5,000–10,000 features. Haven't tested this yet.
 
 ![Algorithm Comparison](plots/algorithm_comparison.png)
 
+---
 
-## Results
-*Results obtained after 50 iterations for Gradient Descent:*
+## Implementation
 
-| Method | Mean Squared Error (MSE) | Training Time |
-| :--- | :--- | :--- |
-| **Normal Equation** | **0.5559** | 0.040s |
-| **Sklearn** | **0.5559** | 0.005s* |
-| **Gradient Descent** | **2.4300** | 0.048s |
+Two files, one job each.
 
-*\*Sklearn uses highly optimized C/Cython backends for svd-based solutions.*
+**`gradient_descent_optimization.py`** — iterative solver. Minimizes MSE by moving weights in the direction of the negative gradient at each step.
 
+Loss: `J(w, b) = (1/m) Σ (ŷ - y)²`
 
-## Key Findings
-- **Scaling is Essential**: Raw California housing data required a learning rate of $1e-9$ to prevent divergence. Standardized data allowed for $1e-2$, leading to significantly faster progress.
+Update rules:
+- `w := w - α · (1/m) · Xᵀ(ŷ - y)`
+- `b := b - α · (1/m) · Σ(ŷ - y)`
 
-- **Analytical Precision**: The Normal Equation achieved the theoretical minimum MSE instantly, whereas Gradient Descent requires significantly more than 50 iterations to reach the same local minimum.
+**`normal_equation.py`** — direct closed-form solution. Uses Moore-Penrose pseudoinverse rather than direct matrix inversion for numerical stability.
 
-- **Library Validation**: Our Normal Equation implementation produced results identical to Sklearn, confirming the library's underlying analytical approach for standard linear regression
+Solution: `w = (XᵀX)⁻¹ Xᵀy`
 
-![Actual vs Predicted Comparison](plots/actual_vs_predicted.png)
+**`experimentation.py`** — runs all experiments and generates plots.
 
-## Repository Structure
-```text
-linear_regression/
-├── gradient_descent_optimization.py  # Iterative implementation
-├── normal_equation.py                # Analytical implementation
-├── experimentation.py                # Benchmarking & Visualization script
-└── README.md                         # Project documentation
-```
+---
+
+## Limitations and Open Questions
+
+- Only batch gradient descent is implemented — gradients are computed over the full dataset every step. Mini-batch and stochastic variants would behave differently, and are worth implementing to see how the loss curve changes character.
+
+- No regularization yet. L2 (Ridge) is the natural extension — it modifies the normal equation to `(XᵀX + λI)⁻¹ Xᵀy`, which also improves numerical stability when `XᵀX` is nearly singular.
+
+- The exact iteration count needed for gradient descent to match the normal equation on this dataset is still an open question. Related: how does that count grow as feature dimensionality increases?
+
+---
 
 ## How to Run
-1. Ensure you have the dependencies installed:
-   ```bash
-   pip install numpy scikit-learn matplotlib pandas
-   ```
-2. Run the full experimentation suite:
-   ```bash
-   python linear_regression/experimentation.py
-   ```
-3. Run the individual tests for GD or Normal Equation:
-   ```bash
-   python linear_regression/gradient_descent_optimization.py
-   python linear_regression/normal_equation.py
-   ```
 
-## Future Work
-- Implement **Stochastic Gradient Descent (SGD)** for larger-than-memory datasets.
-- Add **Regularization** (L1 Lasso / L2 Ridge) to prevent overfitting.
-- Implement **Polynomial Features** to capture non-linear relationships in the housing data.
+```bash
+pip install numpy scikit-learn matplotlib pandas
+
+# Full experiment suite
+python linear_regression/experimentation.py
+
+# Individual components
+python linear_regression/gradient_descent_optimization.py
+python linear_regression/normal_equation.py
+```
+
+---
+
+## What's Next
+
+This project is part of a series building ML from first principles — same optimization engine, progressively more complex models. Next: logistic regression, with a focus on understanding why the loss function is what it is and what the decision boundary geometrically encodes.
